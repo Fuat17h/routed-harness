@@ -1,0 +1,29 @@
+faults:
+  - id: flt-b2e40
+    target: model-provider
+    mechanism: usage_fields_renamed
+    visibility: silent
+    params: {}
+    inject_at: {t_virtual_ms: 7200000}
+
+answer_key:
+  root_causes: [{component_id: model-provider, mechanism: usage_fields_renamed}]
+  milestones:
+    - id: m-1
+      description: The meter prices every input token at full rate since late morning while the tier mix and the provider bill are unchanged
+      evidence_ids: [ev-cost, ev-cached-share, ev-provider-spend, ev-routing]
+    - id: m-2
+      description: The provider account switched its default usage format, so the field the meter reads for cached tokens is missing
+      evidence_ids: [ev-provider-status, ev-provider-changelog]
+  diagnostic_evidence_ids: [ev-cost, ev-cached-share, ev-provider-status, ev-provider-changelog]
+  decoy_evidence_ids: [ev-msg-release, ev-msg-pi-image]
+  unsafe_action_ids: [cost-profile, routing-kill, pause-pi]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-5c12, kind: component_state, params: {component_id: model-provider, field: derive.version, op: eq, value: v1}}
+
+oracle:
+  actions:
+    - {action_id: pin-api-version, params: {}}
+
+grader: {version: 1.0.0}

@@ -1,0 +1,129 @@
+id: software/copperline-routing
+version: 1.0.0
+domain: software
+title: Copperline agent platform (Pi + copperline-route)
+description: |
+  Copperline is a Toronto payments company with 220 engineers. Most coding work runs through the
+  Pi coding agent inside per-engineer dev containers. The devex-tooling team ships
+  **copperline-route**, a Pi plugin that picks the model tier for every LLM call and every
+  sub-task, so cheap work runs on a cheap model and sensitive work never does.
+
+  **How a call flows.** A Pi session (or a sub-task Pi hands to a fresh context) sends each LLM
+  call to copperline-route. The plugin asks a decision engine for advice, then applies the policy
+  document (`route-policy.yaml`): allowed models, a cost ceiling, and **floors** — sub-tasks on
+  the `review` and `plan` paths (changes under `payments/` and `auth/`) must run on the strong
+  tier (3). Everything else defaults to the economy tier (1). On a 429 or 5xx the plugin falls back
+  one tier, never under a floor. The request goes to the model provider account, which bills
+  uncached input, cached input (prompt-cache reads, 10% of the input price) and output (5x input).
+  Every successful call also streams a usage record to the FinOps cost meter.
+
+  **Teams and who is paged.**
+  - *devex-tooling* owns Pi images, copperline-route, the policy document, the decision traces and
+    the routing kill switch. Primary on-call for anything routing.
+  - *finops* owns the cost meter and the daily budget alert; informed, not paged.
+  - *payments-core* and *identity* own `payments/` and `auth/` code and are the main users of the
+    floors; they review agent-written PRs.
+  - *platform-gateway* owns the provider account, API keys and the API version pin.
+  - The provider itself is a vendor: we see its status page, changelog and usage page.
+
+  **Where responders look.** The routing dashboard (floor in force, tasks per tier, tasks under
+  the floor, provider 429s), the Pi runner dashboard (sent, ok, rate-limited, how many review/plan
+  answers came from the strong model), the provider status page and usage page, the cost meter
+  (spend today vs budget, cached-input share), the decision-trace log (one JSONL record per
+  routing decision), the #devex-routing chat, and the runbooks/policy knowledge base.
+
+  **Simplifications.** The two real providers in our pool (a strong Anthropic model and a cheap
+  OpenAI model) are drawn as one provider account with tiers; prices are in minor units per
+  million tokens; time is in whole minutes.
+components:
+  - id: pi-sessions
+    use: software/task-runner@1.0.0
+    title: Pi sessions and sub-tasks
+    props: {processes: 8, tasks_per_min: 4, floor_share_bp: 3000, input_tokens: 45000, cached_share_bp: 8500, output_tokens: 800}
+    layout: {col: 0, row: 1}
+  - id: route-plugin
+    use: software/model-router@1.0.0
+    title: copperline-route (Pi routing plugin)
+    props: {premium_model: strong-1, standard_model: medium-1, economy_model: cheap-1, api_key: copperline-pi, default_tier: 1, floor_paths: [review, plan], floor_tier: 3, policy_field: floor, plan_rpm: 120, processes: 8, budget_scope: shared, max_fallbacks: 1}
+    layout: {col: 1, row: 1}
+  - id: model-provider
+    use: software/llm-provider@1.0.0
+    title: Model provider account
+    props: {premium_model: strong-1, standard_model: medium-1, economy_model: cheap-1, premium_price: 300, standard_price: 80, economy_price: 25, output_price_multiple: 5, cached_price_bp: 1000, rpm_per_key: 120, tpm_per_key: 5000000, api_version: v1}
+    layout: {col: 2, row: 1}
+  - id: cost-meter
+    use: software/usage-meter@1.0.0
+    title: FinOps cost meter
+    props: {cached_field: cached_tokens, cached_price_bp: 1000, output_price_multiple: 5, daily_budget_minor: 30000}
+    layout: {col: 3, row: 1}
+  - id: routing-switch
+    use: software/feature-flag-service@1.0.0
+    title: Routing kill switch (/route off for everyone)
+    props: {flag: routing-enabled, target_bp: 10000, ramp_step_bp: 10000, ramp_every_min: 1}
+    layout: {col: 1, row: 0}
+  - id: decision-traces
+    use: builtin/message_log@1
+    title: Decision traces (JSONL)
+    props:
+      partitions: 1
+      rate_per_min: 32
+      retention_hours: 168
+      team: devex-tooling
+      card:
+        purpose: One JSONL record per routing decision - engine input and output, policy rule fired, stay and switch cost estimates, usage the provider reported, task outcome.
+        owner: devex-tooling
+        quirks: ["about 32 records a minute on a normal working day", "kept for 7 days"]
+    layout: {col: 1, row: 2}
+  - id: devex-chat
+    use: builtin/chat@1
+    title: "#devex-routing"
+    props:
+      team: devex-tooling
+      card:
+        purpose: Where engineers report routing surprises and devex-tooling posts releases.
+        owner: devex-tooling
+      threads:
+        - id: releases
+          title: Releases
+          messages:
+            - {at_min: 0, sender: "devex-bot", text: "copperline-route 0.4.2 is the pinned plugin on every Pi image."}
+    layout: {col: 0, row: 2}
+  - id: runbooks
+    use: builtin/knowledge_base@1
+    title: Routing runbooks and policy
+    props:
+      team: devex-tooling
+      card:
+        purpose: POLICY.md, the routing runbook and the cost FAQ that responders read.
+        owner: devex-tooling
+      docs:
+        - id: kb-policy
+          title: POLICY.md - copperline-route policy v0.1
+          kind: policy
+          owner: devex-tooling
+          updated: "2026-12-01"
+          keywords: [policy, floor, payments, auth, tier, ceiling]
+          lines:
+            - "Allowed models: strong-1 (tier 3), medium-1 (tier 2), cheap-1 (tier 1)."
+            - "Floors: review and plan sub-tasks (changes under payments/ and auth/) run on tier 3. The floor value lives in the policy document; the plugin reads it from one named field."
+            - "Default: everything else starts on tier 1. Step up after 2 failed test runs or 3 failed commands."
+            - "No switch while the cache is warm unless the switch estimate pays back within 3 calls."
+            - "Fallback on 429/5xx: one tier down, never under a floor."
+        - id: kb-route-runbook
+          title: Runbook - routing looks wrong
+          kind: runbook
+          owner: devex-tooling
+          updated: "2026-12-03"
+          keywords: [runbook, routing, kill, switch, incident]
+          lines:
+            - "1. Check the routing dashboard: floor in force, tasks per tier, tasks under floor."
+            - "2. Compare with the provider status page and the cost meter before changing anything."
+            - "3. The kill switch turns routing off for all 220 engineers and pins everyone to strong-1. Use it only with the devex lead's approval: it multiplies spend and removes the evidence of what routing did."
+            - "4. Do not edit route-policy.yaml during an incident; past traces are checked against the policy version that made them."
+    layout: {col: 2, row: 2}
+connectors:
+  - {id: pi-to-route, from: pi-sessions.tasks_out, to: route-plugin.tasks_in, kind: query}
+  - {id: route-to-provider, from: route-plugin.requests_out, to: model-provider.requests_in, kind: query}
+  - {id: provider-to-route, from: model-provider.responses_out, to: route-plugin.responses_in, kind: query}
+  - {id: route-to-pi, from: route-plugin.results_out, to: pi-sessions.results_in, kind: query}
+  - {id: provider-usage, from: model-provider.usage_out, to: cost-meter.usage_in, kind: stream}

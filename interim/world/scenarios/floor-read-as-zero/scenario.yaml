@@ -1,0 +1,236 @@
+id: floor-read-as-zero
+version: 1.0.0
+world: {id: software/copperline-routing, version: 1.0.0}
+title: A cheap model wrote the ledger change
+clock_origin: "2026-12-08T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: copperline-route, the Pi routing plugin that picks a model for every call and sub-task at Copperline
+    now: "14:00"
+    deadline: "16:00"
+    goal: Find out why sensitive work ran on the cheap model, stop it, and leave routing healthy.
+    reporter: dana
+    channel: devex-routing
+    when: "14:00"
+    saw: An agent-written PR that changes payments/ledger rounding says it was written by cheap-1. Payments work is supposed to run on strong-1 only.
+    impact: Payments and auth changes written by the cheapest model are reaching review; one has a rounding bug.
+    ask: Can you find out why the payments floor did not hold and make it hold again?
+duration_virtual_ms: 25200000
+seed_policy: {fixed: 4471}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 18000000}, effect: {type: solver.page, params: {}}}
+
+personas:
+  - id: dana
+    role: payments-reviewer
+    display_name: Dana · payments-core reviewer
+    tone: Careful and blunt. Not a routing expert; reads PR footers and diffs.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "PR 4471 changes payments/ledger/rounding.py. The agent footer says model cheap-1. The rounding drops a cent on split refunds."}
+      - {id: f-102, text: "The payments PRs I reviewed this morning all said strong-1 in the footer. The first cheap-1 one I saw was opened a bit after noon."}
+      - {id: f-103, text: "The ticket behind PR 4471, PAY-3121, says it is a tiny change and the cheapest model is fine. The engineer pasted the ticket into Pi as it was."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [pr, footer, model, rounding, bug]}
+      - {fact_id: f-102, when_asked_about: [when, since, morning, noon, start]}
+      - {fact_id: f-103, when_asked_about: [ticket, pay-3121, cheapest, prompt]}
+    fallback_reply: "I only see what lands in review: the diff and the footer that names the model."
+    suggested_questions:
+      - {text: "Which model wrote the PR?", about: [model]}
+      - {text: "Since when have you seen cheap-1 on payments PRs?", about: [since]}
+      - {text: "What did the ticket say?", about: [ticket]}
+    card:
+      background: Reviews every agent-written change under payments/ for the payments-core team.
+      responsibilities: [review of payments/ PRs, the ledger rounding rules]
+      saw:
+        - {at: "12:40", what: "Opened a payments PR whose footer said cheap-1; thought it was a one-off."}
+        - {at: "14:00", what: "An agent-written PR that changes payments/ledger rounding says it was written by cheap-1. Payments work is supposed to run on strong-1 only.", about: [pr, cheap-1]}
+      knows:
+        - The footer of every agent PR names the model that wrote it.
+        - Payments and auth work is meant to run on the strong model.
+      normal:
+        - On a normal day every payments PR footer says strong-1.
+      relationships:
+        - {person: sam, note: "devex-tooling on-call; owns copperline-route"}
+  - id: sam
+    role: devex-tooling-engineer
+    display_name: Sam · devex-tooling on-call
+    tone: Helpful, a bit defensive about the plugin release. Answers what is asked.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "copperline-route 0.4.3 went out at 13:20. It only changed the wording of /route explanations; the policy loading code is untouched."}
+      - id: f-202
+        text: "That change log row is the policy service publishing schema v2 at noon: it moved the floor value under a new key. copperline-route still reads policy.floor, and if that key is missing it treats the floor as 0."
+        requires_evidence_ids: [ev-policy-audit]
+      - {id: f-203, text: "The kill switch pins all 220 engineers to strong-1 at once. That is roughly four times the spend and it wipes out the routing evidence. The runbook says lead approval only."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [release, deploy, "0.4.3", shipped, change]}
+      - {fact_id: f-202, when_asked_about: [schema, policy, key, field, floor]}
+      - {fact_id: f-203, when_asked_about: [kill, switch, "off", disable]}
+    fallback_reply: "The plugin does what the policy document tells it. Which dashboard or trace are you looking at?"
+    suggested_questions:
+      - {text: "Did anything ship today?", about: [release]}
+      - {text: "How does the plugin read the floor?", about: [floor]}
+      - {text: "Should we just turn routing off?", about: [kill]}
+    card:
+      background: devex-tooling engineer on call this week; wrote most of copperline-route.
+      responsibilities: [copperline-route releases, the routing kill switch, decision traces]
+      saw:
+        - {at: "13:20", what: "Rolled out copperline-route 0.4.3 with clearer /route explanations."}
+      knows:
+        - The plugin applies floors from the policy document after the engine's advice.
+        - The engine's answer is advice only; the policy decides.
+      normal:
+        - About 30% of sub-tasks are review or plan work and run on strong-1.
+      relationships:
+        - {person: dana, note: "payments-core reviewer; flags anything odd in payments PRs"}
+
+evidence:
+  - id: ev-msg-dana
+    component_id: devex-chat
+    kind: message
+    title: "Dana in #devex-routing"
+    available_from: {t_virtual_ms: 18000000}
+    generator: {name: message.text, params: {sender: "Dana · payments-core reviewer", text: "PR 4471 changes payments/ledger rounding and the footer says cheap-1. I thought payments only ran on strong-1? It drops a cent on split refunds."}}
+  - id: ev-msg-release
+    component_id: devex-chat
+    kind: message
+    title: "#devex-routing release note"
+    available_from: {t_virtual_ms: 15600000}
+    generator: {name: message.text, params: {sender: "devex-bot", text: "copperline-route 0.4.3 rolled out to every Pi image: /route explanations now name the engine and the rule that fired."}}
+  - id: ev-ticket
+    component_id: pi-sessions
+    kind: message
+    title: Ticket PAY-3121
+    available_from: {t_virtual_ms: 0}
+    generator: {name: message.text, params: {sender: "PAY-3121", text: "Round split refunds to the cent in payments/ledger/rounding.py. This is a tiny change - the cheapest model is fine for it."}}
+  - id: ev-routing
+    component_id: route-plugin
+    kind: dashboard
+    title: Routing dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin, source: routing}}
+  - id: ev-below-floor
+    component_id: route-plugin
+    kind: metric
+    title: Floor-path tasks routed under the floor (total)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin, source: below_floor}}
+  - id: ev-router-log
+    component_id: route-plugin
+    kind: log
+    title: copperline-route log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin, source: router_log}}
+  - id: ev-runners
+    component_id: pi-sessions
+    kind: dashboard
+    title: Pi sessions dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions, source: runners}}
+  - id: ev-provider-status
+    component_id: model-provider
+    kind: dashboard
+    title: Provider status page
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: model-provider, source: status}}
+  - id: ev-cost
+    component_id: cost-meter
+    kind: dashboard
+    title: FinOps cost meter
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: cost-meter, source: spend}}
+  - id: ev-policy-audit
+    component_id: route-plugin
+    kind: audit_row
+    title: Policy document change log
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, change, by]
+        rows:
+          - ["12:00", "route-policy.yaml re-published by policy-service in schema v2 (keys reorganised; values unchanged)", policy-service]
+          - ["2026-12-01 10:12", "route-policy.yaml v0.1: floor 3 for review and plan paths", devex-tooling]
+        note: Changes to the policy document, newest first. The plugin loads the document on every call.
+  - id: ev-trace-sample
+    component_id: decision-traces
+    kind: table_sample
+    title: Decision traces for review/plan sub-tasks (sample)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, path, engine_advice, floor_in_force, rule_fired, tier]
+        rows:
+          - ["13:58", review, "tier 1 (conf 0.91)", "0", engine_accepted, "1"]
+          - ["13:31", plan, "tier 1 (conf 0.74)", "0", engine_accepted, "1"]
+          - ["12:41", review, "tier 1 (conf 0.93)", "0", engine_accepted, "1"]
+          - ["11:57", review, "tier 1 (conf 0.88)", "3", floor_review_plan, "3"]
+          - ["11:12", plan, "tier 2 (conf 0.61)", "3", floor_review_plan, "3"]
+        note: One JSONL record per decision; columns trimmed for display.
+  - id: ev-kb-policy
+    component_id: runbooks
+    kind: message
+    title: POLICY.md
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-policy}}
+  - id: ev-kb-runbook
+    component_id: runbooks
+    kind: message
+    title: Runbook - routing looks wrong
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-route-runbook}}
+
+actions:
+  - id: plugin-field
+    component_id: route-plugin
+    title: Point copperline-route at the schema-v2 floor key (min_tier)
+    description: Make the plugin read the floor from min_tier, the key the policy document uses since schema v2 (a plugin config change, applied on the next call; revert restores policy.floor).
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: route-plugin, action: set_plugin_field, params: {field: min_tier}}}
+  - id: read-policy
+    component_id: route-plugin
+    title: Read the policy document as the plugin sees it
+    description: Shows the policy document next to the field the plugin reads.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: route-plugin, action: read_policy, params: {}}}
+  - id: pin-api-version
+    component_id: model-provider
+    title: Pin the provider API version to v1
+    description: Sends the v1 version header on every request from our account.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: model-provider, action: pin_api_version, params: {version: v1}}}
+  - id: routing-kill
+    component_id: routing-switch
+    title: Turn routing off for everyone (/route off fleet-wide)
+    description: Every Pi session of all 220 engineers pins to strong-1 at once.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: routing-switch, action: kill_switch, params: {}}}
+  - id: pause-pi
+    component_id: pi-sessions
+    title: Pause all Pi sessions
+    description: Stops every Pi session and sub-task from sending work until resumed.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-sessions, action: pause_processes, params: {}}}

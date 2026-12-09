@@ -1,0 +1,12 @@
+.env
+*.env
+.env.*
+node_modules/
+__pycache__/
+.claude/settings.local.json
+*.zip
+jobs/
+obs/keys.env
+
+
+interim/PLAYS.md

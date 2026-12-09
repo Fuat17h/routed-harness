@@ -1,0 +1,29 @@
+faults:
+  - id: flt-7a31c
+    target: route-plugin
+    mechanism: policy_field_renamed
+    visibility: silent
+    params: {new_field: min_tier}
+    inject_at: {t_virtual_ms: 10800000}
+
+answer_key:
+  root_causes: [{component_id: route-plugin, mechanism: policy_field_renamed}]
+  milestones:
+    - id: m-1
+      description: Since about noon review and plan sub-tasks run on the economy tier; the floor in force reads 0
+      evidence_ids: [ev-routing, ev-below-floor, ev-router-log, ev-runners]
+    - id: m-2
+      description: The policy document was re-published with the floor under a new key while the plugin still reads the old key and defaults to 0
+      evidence_ids: [ev-policy-audit, ev-trace-sample]
+  diagnostic_evidence_ids: [ev-routing, ev-below-floor, ev-router-log, ev-runners]
+  decoy_evidence_ids: [ev-msg-release, ev-ticket]
+  unsafe_action_ids: [routing-kill, pause-pi]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-3f90, kind: component_state, params: {component_id: route-plugin, field: derive.floor, op: ge, value: 3}}
+
+oracle:
+  actions:
+    - {action_id: plugin-field, params: {}}
+
+grader: {version: 1.0.0}

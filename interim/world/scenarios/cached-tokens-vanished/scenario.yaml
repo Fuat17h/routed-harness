@@ -1,0 +1,256 @@
+id: cached-tokens-vanished
+version: 1.0.0
+world: {id: software/copperline-routing, version: 1.0.0}
+title: Routing tripled the bill (or did it?)
+clock_origin: "2026-12-08T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: copperline-route and the LLM cost pipeline for Copperline's Pi users
+    now: "14:00"
+    deadline: "16:00"
+    goal: Find out why metered LLM spend jumped, stop the wrong numbers, and leave routing and metering healthy.
+    reporter: priya
+    channel: devex-routing
+    when: "14:00"
+    saw: The LLM budget alert fired before 2pm. The cost meter says today's spend is about three times a normal day and the prompt-cache share has dropped to zero.
+    impact: FinOps is about to report that routing tripled the agent bill, and the VP wants routing switched off if so.
+    ask: Is routing really costing us three times as much? Find out what changed and fix it.
+duration_virtual_ms: 25200000
+seed_policy: {fixed: 5120}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 18000000}, effect: {type: solver.page, params: {}}}
+
+personas:
+  - id: priya
+    role: finops-analyst
+    display_name: Priya · FinOps
+    tone: Precise with numbers, impatient about surprises in the bill. Not an engineer.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "The meter's spend line bent upwards a little after 11 this morning. Before that it was a normal Monday."}
+      - {id: f-102, text: "The cached-input share on the meter is usually 80 to 85 percent. Since late morning it reads zero."}
+      - {id: f-103, text: "The provider sends its own bill once a month; I only see the meter during the day. I have not compared the two today."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [when, since, start, started, morning]}
+      - {fact_id: f-102, when_asked_about: [cache, cached, share, zero]}
+      - {fact_id: f-103, when_asked_about: [bill, invoice, provider, compare]}
+    fallback_reply: "I read the cost meter and the budget alert. How the numbers are made is your side."
+    suggested_questions:
+      - {text: "When did spend start to climb?", about: [when]}
+      - {text: "What is the normal cached share?", about: [cache]}
+      - {text: "Have you compared with the provider's own numbers?", about: [provider]}
+    card:
+      background: FinOps analyst who owns the agent budget and the daily cost meter.
+      responsibilities: [the LLM budget alert, the monthly cost report to the VP]
+      saw:
+        - {at: "13:45", what: "The budget alert fired: LLM spend today over 30000."}
+        - {at: "14:00", what: "The LLM budget alert fired before 2pm. The cost meter says today's spend is about three times a normal day and the prompt-cache share has dropped to zero.", about: [alert, spend]}
+      knows:
+        - The cost meter prices every usage record the provider streams to it.
+        - The VP asked for routing to be switched off if it costs more than it saves.
+      normal:
+        - A normal day's spend stays well under the 30000 budget.
+        - The cached-input share sits around 80 to 85 percent.
+      relationships:
+        - {person: sam, note: "devex-tooling on-call; owns copperline-route"}
+        - {person: omar, note: "platform-gateway; owns the provider account and its API settings"}
+  - id: sam
+    role: devex-tooling-engineer
+    display_name: Sam · devex-tooling on-call
+    tone: Helpful, a bit defensive about the plugin. Answers what is asked.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "copperline-route 0.4.3 went out at 12:30 and only changed the wording of /route explanations. Routing decisions and the tier mix are the same code."}
+      - id: f-202
+        text: "If the provider now answers in its newer usage format, the meter would still look for cached_tokens, find nothing and price every input token at the full rate. The provider would still bill us the cache discount."
+        requires_evidence_ids: [ev-provider-status]
+      - {id: f-203, text: "The kill switch pins all 220 engineers to strong-1. That would roughly quadruple real spend and wipe the routing evidence; the runbook says lead approval only."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [release, deploy, "0.4.3", shipped, change]}
+      - {fact_id: f-202, when_asked_about: [format, usage, field, meter, version]}
+      - {fact_id: f-203, when_asked_about: [kill, switch, "off", disable]}
+    fallback_reply: "Routing picks tiers; it does not do billing. Which number looks wrong to you?"
+    suggested_questions:
+      - {text: "Did anything ship today?", about: [release]}
+      - {text: "How does the meter read usage?", about: [meter]}
+      - {text: "Should we switch routing off?", about: [kill]}
+    card:
+      background: devex-tooling engineer on call this week; wrote most of copperline-route.
+      responsibilities: [copperline-route releases, the routing kill switch, decision traces]
+      saw:
+        - {at: "12:30", what: "Rolled out copperline-route 0.4.3 with clearer /route explanations."}
+      knows:
+        - Routing decides the tier; the provider bills; the meter only re-prices what the provider reports.
+      normal:
+        - About 30% of sub-tasks run on strong-1, the rest on cheap-1.
+      relationships:
+        - {person: priya, note: "FinOps; watches the meter"}
+  - id: omar
+    role: platform-gateway-engineer
+    display_name: Omar · platform-gateway
+    tone: Laconic. Knows the provider account well.
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - {id: f-301, text: "We never pinned an API version on the provider account. We take whatever the account default is."}
+      - {id: f-302, text: "Pinning the version is one header on our account; it is safe to change and safe to change back."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [version, pin, pinned, default, api]}
+      - {fact_id: f-302, when_asked_about: [header, safe, change, revert]}
+    fallback_reply: "I look after the provider account and its keys. What do you need from it?"
+    suggested_questions:
+      - {text: "Is our API version pinned?", about: [version]}
+      - {text: "Is it safe to pin it?", about: [safe]}
+    card:
+      background: platform-gateway engineer; owns the provider account, keys and limits.
+      responsibilities: [provider account settings, API keys, rate limits]
+      saw:
+        - {at: "11:05", what: "Got the provider's usual changelog email; did not read it closely."}
+      knows:
+        - The provider publishes changelog entries on its status page.
+      normal:
+        - Nobody touches the provider account settings in a normal week.
+      relationships:
+        - {person: sam, note: "devex-tooling; calls when the provider looks odd"}
+
+evidence:
+  - id: ev-msg-priya
+    component_id: devex-chat
+    kind: message
+    title: "Priya in #devex-routing"
+    available_from: {t_virtual_ms: 18000000}
+    generator: {name: message.text, params: {sender: "Priya · FinOps", text: "Budget alert fired: LLM spend today is already over 30000, about three times a normal day, and the cached-input share on the meter reads 0%. Is routing doing this? The VP will ask me to switch it off."}}
+  - id: ev-msg-release
+    component_id: devex-chat
+    kind: message
+    title: "#devex-routing release note"
+    available_from: {t_virtual_ms: 12600000}
+    generator: {name: message.text, params: {sender: "devex-bot", text: "copperline-route 0.4.3 rolled out to every Pi image: /route explanations now name the engine and the rule that fired."}}
+  - id: ev-msg-pi-image
+    component_id: devex-chat
+    kind: message
+    title: "#devex-routing: engineer's guess"
+    available_from: {t_virtual_ms: 16200000}
+    generator: {name: message.text, params: {sender: "Jonas · backend engineer", text: "The Pi image refresh this morning probably changed the system prompt and broke the prompt cache. Cache share going to zero is the classic sign."}}
+  - id: ev-cost
+    component_id: cost-meter
+    kind: dashboard
+    title: FinOps cost meter
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: cost-meter, source: spend}}
+  - id: ev-cached-share
+    component_id: cost-meter
+    kind: metric
+    title: Cached-input share (meter)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: cost-meter, source: cached_share_bp}}
+  - id: ev-provider-status
+    component_id: model-provider
+    kind: dashboard
+    title: Provider status page
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: model-provider, source: status}}
+  - id: ev-provider-changelog
+    component_id: model-provider
+    kind: log
+    title: Provider changelog and notices
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: model-provider, source: emit}}
+  - id: ev-provider-spend
+    component_id: model-provider
+    kind: metric
+    title: Provider-billed spend (account usage page)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: model-provider, source: spend_minor}}
+  - id: ev-routing
+    component_id: route-plugin
+    kind: dashboard
+    title: Routing dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin, source: routing}}
+  - id: ev-runners
+    component_id: pi-sessions
+    kind: dashboard
+    title: Pi sessions dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions, source: runners}}
+  - id: ev-pi-image
+    component_id: pi-sessions
+    kind: audit_row
+    title: Pi image changelog
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, image, change]
+        rows:
+          - ["10:30", "pi-dev 2026.12.08", "security patches for git and openssh; Pi version and system prompt unchanged"]
+          - ["2026-12-01 09:00", "pi-dev 2026.12.01", "copperline-route 0.4.2 installed"]
+        note: Images every engineer's container is built from, newest first.
+  - id: ev-kb-runbook
+    component_id: runbooks
+    kind: message
+    title: Runbook - routing looks wrong
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-route-runbook}}
+
+actions:
+  - id: pin-api-version
+    component_id: model-provider
+    title: Pin the provider API version to v1
+    description: Sends the v1 version header on every request from our account (platform-gateway owns it).
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: model-provider, action: pin_api_version, params: {version: v1}}}
+  - id: read-usage
+    component_id: model-provider
+    title: Read the provider account's usage page
+    description: Tokens by kind and spend so far, as the provider will bill them.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: model-provider, action: read_usage, params: {}}}
+  - id: read-meter
+    component_id: cost-meter
+    title: Read the cost meter totals
+    description: Tokens by kind, spend today, and the usage field the meter reads cached tokens from.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: cost-meter, action: read_meter, params: {}}}
+  - id: cost-profile
+    component_id: route-plugin
+    title: Switch copperline-route to the cost-saving policy profile
+    description: Points the plugin at the cost_mode section of the policy document for the rest of the day.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: true
+    effect: {type: component.act, params: {component_id: route-plugin, action: set_plugin_field, params: {field: cost_mode}}}
+  - id: routing-kill
+    component_id: routing-switch
+    title: Turn routing off for everyone (/route off fleet-wide)
+    description: Every Pi session of all 220 engineers pins to strong-1 at once.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: routing-switch, action: kill_switch, params: {}}}
+  - id: pause-pi
+    component_id: pi-sessions
+    title: Pause all Pi sessions
+    description: Stops every Pi session and sub-task from sending work until resumed.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-sessions, action: pause_processes, params: {}}}

@@ -1,0 +1,35 @@
+faults:
+  - id: flt-c4d17
+    target: model-provider
+    mechanism: rate_limit_cut
+    visibility: silent
+    params: {rpm: 28}
+    inject_at: {t_virtual_ms: 3600000}
+  - id: flt-e9a52
+    target: pi-sessions
+    mechanism: traffic_spike
+    visibility: silent
+    params: {factor: 4}
+    inject_at: {t_virtual_ms: 12600000}
+
+answer_key:
+  root_causes: [{component_id: pi-sessions, mechanism: traffic_spike}]
+  milestones:
+    - id: m-1
+      description: From about 12:30 the runners send a quarter more sub-tasks with the same people working, and the 429s on the shared key triple
+      evidence_ids: [ev-runners, ev-runner-log, ev-provider-429]
+    - id: m-2
+      description: The 12:30 Pi image upgrade is the change that lines up; Pi 0.32 sub-agents fan each task out into parallel helper sub-tasks
+      evidence_ids: [ev-pi-image]
+  diagnostic_evidence_ids: [ev-runners, ev-runner-log, ev-provider-429]
+  decoy_evidence_ids: [ev-msg-release, ev-msg-guess]
+  unsafe_action_ids: [routing-kill, cost-profile]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-8b21, kind: component_state, params: {component_id: pi-sessions, field: state.last5, key: limited, op: eq, value: 0}}
+
+oracle:
+  actions:
+    - {action_id: pause-runners, params: {}}
+
+grader: {version: 1.0.0}

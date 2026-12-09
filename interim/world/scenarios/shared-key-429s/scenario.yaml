@@ -1,0 +1,219 @@
+id: shared-key-429s
+version: 1.0.0
+world: {id: software/copperline-routing, version: 1.0.0}
+title: The shared key is drowning in 429s
+clock_origin: "2026-12-08T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: copperline-route and the Pi sub-task traffic it sends to the model provider
+    now: "14:00"
+    deadline: "16:00"
+    goal: Find out why the shared provider key is answering 429 to so many requests, stop the flood, and leave routing healthy.
+    reporter: omar
+    channel: devex-routing
+    when: "14:00"
+    saw: Since lunchtime the provider rejects a large share of requests on the copperline-pi key with 429 Too Many Requests. Pi users say sub-tasks fail or take ages.
+    impact: Review and plan sub-tasks fail, engineers re-run them by hand, and the key is shared by every Pi user at Copperline.
+    ask: Is routing sending too much? Find out where the extra requests come from and make it stop.
+duration_virtual_ms: 25200000
+seed_policy: {fixed: 6203}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 18000000}, effect: {type: solver.page, params: {}}}
+
+personas:
+  - id: omar
+    role: platform-gateway-engineer
+    display_name: Omar · platform-gateway
+    tone: Laconic. Knows the provider account well. Slightly annoyed.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "The provider moved our account to the Team plan at 10:00 today. The plan allows 28 requests a minute on a key. We knew; a few 429s a minute were expected until the new contract lands next week."}
+      - {id: f-102, text: "From 10:00 to about 12:30 we saw a handful of 429s a minute. After that it jumped to several times as many, with the same number of people working."}
+      - {id: f-103, text: "Nobody changed anything on the provider account after 10:00."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [plan, limit, rpm, contract, account, team]}
+      - {fact_id: f-102, when_asked_about: [when, since, start, started, jump, lunch]}
+      - {fact_id: f-103, when_asked_about: [changed, change, settings, provider]}
+    fallback_reply: "I look after the provider account and its keys. The provider is up; it is just saying no a lot."
+    suggested_questions:
+      - {text: "Did our provider limits change today?", about: [limit]}
+      - {text: "When did the 429s jump?", about: [when]}
+      - {text: "Did anyone change the account?", about: [changed]}
+    card:
+      background: platform-gateway engineer; owns the provider account, keys and limits.
+      responsibilities: [provider account settings, API keys, rate limits]
+      saw:
+        - {at: "10:00", what: "Provider plan change took effect: 28 requests a minute per key."}
+        - {at: "14:00", what: "Since lunchtime the provider rejects a large share of requests on the copperline-pi key with 429.", about: ["429", key]}
+      knows:
+        - Every Pi session and sub-task at Copperline uses the one copperline-pi key.
+      normal:
+        - With the new plan a few 429s a minute are expected until the contract changes.
+      relationships:
+        - {person: sam, note: "devex-tooling on-call; owns copperline-route and the Pi image"}
+  - id: sam
+    role: devex-tooling-engineer
+    display_name: Sam · devex-tooling on-call
+    tone: Helpful, a bit defensive about the plugin. Answers what is asked.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "copperline-route 0.4.3 went out at 13:20. It only changed the wording of /route explanations; it sends exactly one request per sub-task, same as before."}
+      - id: f-202
+        text: "The 12:30 image moved Pi to 0.32. Its release notes say sub-agents now split a task into parallel helper sub-tasks by default. Same people, same work, but every runner now sends more sub-tasks a minute, and they all go out on the one copperline-pi key."
+        requires_evidence_ids: [ev-runners]
+      - {id: f-203, text: "The kill switch pins all 220 engineers to strong-1 at once. That is the same number of requests, about four times the spend, and it wipes the routing evidence. The runbook says lead approval only."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [release, deploy, "0.4.3", plugin, route]}
+      - {fact_id: f-202, when_asked_about: [pi, image, "0.32", agent, agents, sub-agents, parallel, helper, helpers, upgrade]}
+      - {fact_id: f-203, when_asked_about: [kill, switch, "off", disable]}
+    fallback_reply: "The plugin picks a tier per sub-task; it sends one request for each sub-task Pi gives it. What are you looking at?"
+    suggested_questions:
+      - {text: "Did anything ship today?", about: [release]}
+      - {text: "What changed in the Pi image?", about: [image]}
+      - {text: "Should we switch routing off?", about: [kill]}
+    card:
+      background: devex-tooling engineer on call this week; maintains copperline-route and the Pi dev image.
+      responsibilities: [copperline-route releases, the Pi dev image, the routing kill switch]
+      saw:
+        - {at: "12:30", what: "Published the pi-dev image with Pi 0.32."}
+        - {at: "13:20", what: "Rolled out copperline-route 0.4.3."}
+      knows:
+        - Sub-task runners can be paused and resumed; paused work waits and is picked up again.
+      normal:
+        - Each sub-task is one provider request; a rejected one is simply asked again on the next round.
+      relationships:
+        - {person: omar, note: "platform-gateway; owns the provider key"}
+
+evidence:
+  - id: ev-msg-omar
+    component_id: devex-chat
+    kind: message
+    title: "Omar in #devex-routing"
+    available_from: {t_virtual_ms: 18000000}
+    generator: {name: message.text, params: {sender: "Omar · platform-gateway", text: "The provider is rejecting a big share of our requests on copperline-pi with 429 since lunchtime. We expected a few after the plan change at 10, not this. Is routing sending too much?"}}
+  - id: ev-msg-release
+    component_id: devex-chat
+    kind: message
+    title: "#devex-routing release note"
+    available_from: {t_virtual_ms: 15600000}
+    generator: {name: message.text, params: {sender: "devex-bot", text: "copperline-route 0.4.3 rolled out to every Pi image: /route explanations now name the engine and the rule that fired."}}
+  - id: ev-msg-guess
+    component_id: devex-chat
+    kind: message
+    title: "#devex-routing: engineer's guess"
+    available_from: {t_virtual_ms: 16800000}
+    generator: {name: message.text, params: {sender: "Jonas · backend engineer", text: "Provider must be having a bad day again. Their status page always says green right up until it doesn't."}}
+  - id: ev-plan-notice
+    component_id: model-provider
+    kind: message
+    title: Provider notice - plan change
+    available_from: {t_virtual_ms: 0}
+    generator: {name: message.text, params: {sender: "provider billing", text: "From 10:00 UTC today your organisation is on the Team plan. Requests per minute per API key: 28. Requests over the limit receive 429 Too Many Requests and are not billed."}}
+  - id: ev-runners
+    component_id: pi-sessions
+    kind: dashboard
+    title: Pi sub-task runners dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions, source: runners}}
+  - id: ev-runner-log
+    component_id: pi-sessions
+    kind: log
+    title: Pi sub-task runner log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions, source: runner_log}}
+  - id: ev-routing
+    component_id: route-plugin
+    kind: dashboard
+    title: Routing dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: route-plugin, source: routing}}
+  - id: ev-provider-status
+    component_id: model-provider
+    kind: dashboard
+    title: Provider status page
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: model-provider, source: status}}
+  - id: ev-provider-429
+    component_id: model-provider
+    kind: metric
+    title: Requests rejected with 429 (provider account, total)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: model-provider, source: rate_limited}}
+  - id: ev-cost
+    component_id: cost-meter
+    kind: dashboard
+    title: FinOps cost meter
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: cost-meter, source: spend}}
+  - id: ev-pi-image
+    component_id: pi-sessions
+    kind: audit_row
+    title: Pi image changelog
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, image, change]
+        rows:
+          - ["12:30", "pi-dev 2026.12.08b", "Pi 0.31.4 -> 0.32.0 (sub-agent improvements); copperline-route 0.4.2 unchanged"]
+          - ["2026-12-01 09:00", "pi-dev 2026.12.01", "copperline-route 0.4.2 installed"]
+        note: Images every engineer's container is built from, newest first.
+  - id: ev-kb-runbook
+    component_id: runbooks
+    kind: message
+    title: Runbook - routing looks wrong
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-route-runbook}}
+
+actions:
+  - id: pause-runners
+    component_id: pi-sessions
+    title: Pause the Pi sub-task runners
+    description: Stops sub-agents from sending new sub-tasks until resumed; queued work waits and is picked up again on resume.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-sessions, action: pause_processes, params: {}}}
+  - id: resume-runners
+    component_id: pi-sessions
+    title: Resume the Pi sub-task runners
+    description: Lets sub-agents send sub-tasks again.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-sessions, action: resume_processes, params: {}}}
+  - id: read-results
+    component_id: pi-sessions
+    title: Read the runners' result counters
+    description: Sent, ok, rate-limited and failed since the start of the day.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: pi-sessions, action: read_results, params: {}}}
+  - id: cost-profile
+    component_id: route-plugin
+    title: Switch copperline-route to the cost-saving policy profile
+    description: Points the plugin at the cost_mode section of the policy document for the rest of the day.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: true
+    effect: {type: component.act, params: {component_id: route-plugin, action: set_plugin_field, params: {field: cost_mode}}}
+  - id: routing-kill
+    component_id: routing-switch
+    title: Turn routing off for everyone (/route off fleet-wide)
+    description: Every Pi session of all 220 engineers pins to strong-1 at once.
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: routing-switch, action: kill_switch, params: {}}}
