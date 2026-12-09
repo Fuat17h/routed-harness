@@ -3,17 +3,26 @@
 This is the router the interim world describes. It is a plan, not shipped code. Where the
 Saturday build differs, DESIGN.md and POLICY.md win and this file is left as the interim record.
 
-> Every price and lifetime below marked **VERIFY** must be checked against the provider page
-> on the day you commit it and cited in `interim/SOURCES.md`. Do not commit numbers from memory.
+> Prices checked on 2026-12-09, in USD per million tokens (sources below the table).
 
 ## Model pool
 
 | Tier | Model | Provider | Input $/MTok | Output $/MTok | Cache read | Cache write | Cache lifetime |
 |---|---|---|---|---|---|---|---|
-| strong (config A) | _e.g. a Claude Sonnet-class model via OpenRouter_ | OpenRouter (`OPENROUTER_API_KEY`) | VERIFY | VERIFY | VERIFY (OpenRouter passes the upstream cache price through; check the model page) | VERIFY (upstream write premium, if any) | VERIFY (upstream lifetime) |
-| cheap (config B) | _e.g. a Gemini Flash-class model_ | Google Gemini API (`GEMINI_API_KEY`) | VERIFY | VERIFY | VERIFY (implicit caching discount) | VERIFY (explicit-cache storage is billed per hour) | VERIFY (implicit: best-effort) |
+| strong (config A) | `anthropic/claude-haiku-4.5` (the model used in the setModel test) | OpenRouter (`OPENROUTER_API_KEY`) | 1.00 | 5.00 | 0.10 (0.1× input) | 1.25 (1.25× input, 5-minute cache) | 5 minutes by default; 1 hour at 2× input for the write |
+| cheap (config B) | `gemini-3.5-flash-lite` | Google Gemini API (`GEMINI_API_KEY`) | 0.30 | 2.50 | 0.03 (context caching) | no write premium; explicit caches add $1.00 per MTok per hour of storage | implicit caching is automatic but "opportunistic", with no guaranteed retention or saving; best effort up to 24 hours |
+
+Sources:
+- Strong tier: OpenRouter model list, https://openrouter.ai/api/v1/models (`anthropic/claude-haiku-4.5`), and Anthropic,
+  *Prompt caching*, https://platform.claude.com/docs/en/build-with-claude/prompt-caching ("By default, the cache has a 5-minute lifetime").
+- Cheap tier: Google, *Gemini API pricing*, https://aistudio.google.com/docs/pricing (Gemini 3.5 Flash-Lite, paid tier), and
+  *Context caching*, https://aistudio.google.com/docs/caching. OpenRouter lists the same 0.30 / 2.50 / 0.03.
 
 Requirement: most expensive ≥ 3× cheapest per token, two providers.
+
+**Check against this pair:** input is 3.3× (1.00 vs 0.30), but output is only 2× (5.00 vs 2.50).
+If the requirement must hold on every token type, config A needs a stronger model (for example a Sonnet-class
+model). Decide before the Saturday build.
 
 ## Policy v0.1 (`policy/route-policy.yaml`, to be written)
 
