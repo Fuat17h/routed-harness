@@ -1,39 +1,41 @@
-# The Routed Harness — TRP2 Week 1
+# The Routed Harness — copperline-route 0.1.0
 
-A model router for the Pi coding agent (`@earendil-works/pi-coding-agent`): a Pi plugin
-(copperline-route) that decides, call by call and sub-task by sub-task, which model and reasoning
-effort handles the next piece of work.
+A model router for the Pi coding agent (`@earendil-works/pi-coding-agent`). It is a Pi plugin that decides, call by call and sub-task by sub-task, which model handles the next piece of work. Every switch is priced against the warm cache, every decision is logged, and routing can be switched off with one command.
 
-## Status
+> **State at the final commit:** the plugin, the policy and the design are here, and the core logic passes 9 unit tests. **No held-out runs of A, B or Best were made**, so RESULTS.md has no figures. Read [KNOWN_GAPS.md](KNOWN_GAPS.md) first.
 
-| Deliverable | State |
+## Install and run
+
+| What | Command |
 |---|---|
-| Interim: Sim Hours world, 3 incidents, predictions (`interim/`, `PREDICTIONS.md`) | world validated; 3 of 3 incidents admitted |
-| Final: plugin, policy, design, A/B/Best runs on held-out ids | in progress |
+| Install the plugin into the pinned Pi (inside the Pi container) | `sh scripts/install.sh` |
+| Run Pi with the plugin | `pi -e ~/.copperline-route/plugin/src/index.ts` (options: `ROUTE_ENGINE=rules` or `score`, `ROUTE_OFF=1`, `ROUTE_TRACE_DIR=<dir>`) |
+| Unit tests (no Pi, no keys) | `node --test plugin/test/core.test.ts` (Node 22.18 or later) |
+| Run a configuration through Harbor on a list of ids | **Not provided:** Harbor was not installed or run (KNOWN_GAPS.md item 3) |
 
-Interim incidents (all admitted on Sim Hours):
+**Versions:** Pi 1.8.0 (`@earendil-works/pi-coding-agent@1.8.0`). Harbor and its Pi agent adapter: not pinned, because nothing was run through them.
 
-| Incident id | Caused by | Root cause |
-|---|---|---|
-| `floor-read-as-zero` | plugin | the policy service renamed the floor key; copperline-route reads the old key, gets nothing, and treats the floor as 0 |
-| `cached-tokens-vanished` | provider | the provider account switched to a new usage format, so the meter cannot find cached tokens and prices everything at the full input rate |
-| `shared-key-429s` | Pi | the Pi 0.32 image makes sub-agents fan tasks out into parallel helper sub-tasks; on a shared key already cut to 28 rpm, the 429s triple |
+**In Pi:** `/route` explains the last five decisions, `/route receipt` shows the task receipt, `/route off` pins configuration A's model, and `/route on` turns routing back on.
 
 ## Layout
 
 ```
-PREDICTIONS.md           probability per incident that MY plugin causes it this week, with reasons
-interim/world/           world + scenario files exactly as loaded with Sim Hours Import & check
-                         (world.yaml; scenarios/<id>/scenario.yaml = public half,
-                          sealed.yaml = answer key, rubric.yaml = scoring and the perfect solve)
-interim/ADMISSION.md     Admission result per incident, with every failed attempt and its fix
-interim/SOURCES.md       mechanism -> source (by alias), plus what I observed myself
-interim/drafts/          early drafts (superseded: see the note at the top of each file)
-docs/PLUGIN_SKETCH.md    planned plugin design used to write the world (pre-implementation)
-obs/                     Docker sandbox for Pi and the setModel timing experiment (keys only in git-ignored obs/keys.env)
+plugin/src/core.ts       policy loading, the 2 engines (rules, score), switch-cost estimator, decide()   [own code]
+plugin/src/index.ts      Pi wiring: signals, turn_start switching, JSONL decision records, /route, receipt, route_subtask tool   [own code]
+plugin/test/core.test.ts 9 unit tests of the policy and estimator   [own code]
+policy/route-policy.json the policy file (version 0.1.0); POLICY.md explains it in plain words
+DESIGN.md                engines, routing levels, switch-cost model, what a switch loses, compaction, setModel timing
+HELDOUT.md, runs/, traces/, RESULTS.md, FAILURES.md, CLAIMS.md, KNOWN_GAPS.md, MEMO.md   final deliverables
+PREDICTIONS.md           interim predictions (unchanged since the interim commit)
+interim/                 interim: Sim Hours world, 3 admitted incidents, ADMISSION.md, SOURCES.md
+obs/                     Docker sandbox and the setModel timing experiment (keys only in git-ignored obs/keys.env)
+docs/PLUGIN_SKETCH.md    pre-implementation sketch with the checked prices
 ```
+
+## Credit
+
+No third-party router code was forked. pi-jev-router was not used. Everything under `plugin/`, `policy/`, `scripts/` and `obs/` was written for this project with an AI coding agent (Claude Code), as the brief allows. The only external dependency is Pi itself.
 
 ## Safety
 
-Pi runs only inside a container, never on a machine holding personal keys or credentials. API keys
-(OpenRouter, Gemini) live only in the git-ignored `obs/keys.env`; `obs/keys.env.example` stays empty.
+Pi runs only inside a container, never on a machine holding personal keys or credentials. API keys (OpenRouter, Gemini) live only in the git-ignored `obs/keys.env`.

@@ -13,3 +13,13 @@ World: `software/turgut96fuat-copperline-routing` v1.0.0
 
 Project checklist (project_status, 2026-12-09 15:30 UTC): world compiles ☑ · target domain ☑ ·
 observability ☑ (decision-traces) · enough components ☑ (8 of 6) · ≥3 admitted ☑ (3 of 3) · sealed halves complete ☑ (3 of 3). `can_submit: true`.
+
+## World update after the first grade (2026-12-09 20:20 UTC)
+
+The first submission's realism row read "no evidence from kb, web": the grader did not see the
+citations in `interim/SOURCES.md`. Eight source notes were added to the `runbooks` knowledge base
+in the world (`kb-src-*`: caching prices, usage fields, API versioning, rate limits, multi-agent
+cost, missing-key defaults, the Jev report, and the observed `setModel` timing), each with its quote
+and URL. Only the world changed (new hash `sha256:4625641ff4c032d6f60568d273b1841aa7f10266392a12533d465518281376c0`);
+the scenario files did not. Sim Hours marks every scenario "re-check needed" after a world change,
+so all three were queued for Admission again at 20:24 UTC.

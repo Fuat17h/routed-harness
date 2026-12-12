@@ -1,0 +1,10 @@
+{
+  "name": "copperline-route",
+  "version": "0.1.0",
+  "description": "Model router for the Pi coding agent (TRP2 Week 1). Load with: pi -e plugin/src/index.ts",
+  "type": "module",
+  "main": "src/index.ts",
+  "peerDependencies": { "@earendil-works/pi-coding-agent": "1.8.0" },
+  "scripts": { "test": "node --test test/core.test.ts" },
+  "license": "MIT"
+}

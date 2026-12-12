@@ -94,7 +94,7 @@ components:
     props:
       team: devex-tooling
       card:
-        purpose: POLICY.md, the routing runbook and the cost FAQ that responders read.
+        purpose: POLICY.md, the routing runbook, and vendor and engineering notes (with source links) that responders read.
         owner: devex-tooling
       docs:
         - id: kb-policy
@@ -120,6 +120,90 @@ components:
             - "2. Compare with the provider status page and the cost meter before changing anything."
             - "3. The kill switch turns routing off for all 220 engineers and pins everyone to strong-1. Use it only with the devex lead's approval: it multiplies spend and removes the evidence of what routing did."
             - "4. Do not edit route-policy.yaml during an incident; past traces are checked against the policy version that made them."
+        - id: kb-src-prompt-caching
+          title: "Vendor notes - prompt caching prices and lifetime (Anthropic, OpenAI)"
+          kind: note
+          owner: finops
+          updated: "2026-12-09"
+          keywords: [source, caching, cache, price, lifetime, anthropic, openai]
+          lines:
+            - "Anthropic, Prompt caching: \"Cache read tokens are 0.1 times the base input tokens price\"; \"Cache write tokens with a 5-minute TTL are 1.25 times the base input tokens price.\"; \"By default, the cache has a 5-minute lifetime.\""
+            - "Source: https://platform.claude.com/docs/en/build-with-claude/prompt-caching (read 2026-12-09)."
+            - "OpenAI, Prompt caching: cached input is \"discounted up to 95%\"."
+            - "Source: https://developers.openai.com/api/docs/guides/prompt-caching (read 2026-12-09)."
+            - "Our provider account prices cached input at 10% of the input price, matching the 0.1 read multiplier."
+        - id: kb-src-usage-fields
+          title: "Vendor notes - how providers report cached tokens in usage"
+          kind: note
+          owner: finops
+          updated: "2026-12-09"
+          keywords: [source, usage, cached, tokens, fields, meter, anthropic, openai]
+          lines:
+            - "Anthropic: \"total_input_tokens = cache_read_input_tokens + cache_creation_input_tokens + input_tokens\"; \"The input_tokens field only represents tokens that appear after your last cache breakpoint\"."
+            - "Source: https://platform.claude.com/docs/en/api/rate-limits (read 2026-12-09)."
+            - "OpenAI: \"Track usage.input_tokens_details.cached_tokens\"."
+            - "Source: https://developers.openai.com/api/docs/guides/prompt-caching (read 2026-12-09)."
+            - "The same quantity has a different name and nesting at each provider; the meter reads one named field."
+        - id: kb-src-api-versioning
+          title: "Vendor notes - API versions and the version header"
+          kind: note
+          owner: platform-gateway
+          updated: "2026-12-09"
+          keywords: [source, api, version, header, pin, anthropic]
+          lines:
+            - "Anthropic, Versions: \"When making API requests, you must send an anthropic-version request header.\" Within a version the provider may still \"Add additional values to the output\"."
+            - "Source: https://platform.claude.com/docs/en/api/versioning (read 2026-12-09)."
+            - "Our provider account has a default API version; clients that send no version get the account default."
+        - id: kb-src-rate-limits
+          title: "Vendor notes - rate limits and 429"
+          kind: note
+          owner: platform-gateway
+          updated: "2026-12-09"
+          keywords: [source, rate, limit, "429", rpm, retry-after, organization]
+          lines:
+            - "Anthropic, Rate limits: \"If you exceed any of the rate limits, you get a 429 error describing which rate limit was exceeded.\"; \"Limits are set at the organization level.\"; \"When the response has a retry-after header, wait that many seconds before retrying.\""
+            - "Source: https://platform.claude.com/docs/en/api/rate-limits (read 2026-12-09)."
+            - "Every Pi session at Copperline uses the shared key copperline-pi, so all sessions share one limit."
+        - id: kb-src-multi-agent
+          title: "Engineering notes - how much more agents and sub-agents call the model"
+          kind: note
+          owner: devex-tooling
+          updated: "2026-12-09"
+          keywords: [source, agents, sub-agents, parallel, tokens, fan-out, cost]
+          lines:
+            - "Anthropic Engineering, How we built our multi-agent research system (13 June 2025): \"agents typically use about 4x more tokens than chat interactions, and multi-agent systems use about 15x more tokens than chats.\"; \"the lead agent spins up 3-5 subagents in parallel rather than serially\"."
+            - "Source: https://www.anthropic.com/engineering/multi-agent-research-system (read 2026-12-09)."
+        - id: kb-src-config-defaults
+          title: "Engineering notes - what a missing config key reads as"
+          kind: note
+          owner: devex-tooling
+          updated: "2026-12-09"
+          keywords: [source, config, default, missing, key, typescript, json]
+          lines:
+            - "MDN, Nullish coalescing (??): it \"returns its right-hand side operand when its left-hand side operand is null or undefined\", so value ?? 0 gives 0 for a key that is absent, with no error."
+            - "Source: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Nullish_coalescing (read 2026-12-09)."
+            - "Go encoding/json: \"object keys which don't have a corresponding struct field are ignored\"."
+            - "Source: https://pkg.go.dev/encoding/json (read 2026-12-09)."
+        - id: kb-src-jev
+          title: "Engineering notes - decision engines read untrusted text"
+          kind: note
+          owner: devex-tooling
+          updated: "2026-12-09"
+          keywords: [source, jev, engine, injection, ticket, advice]
+          lines:
+            - "Pulumi blog, Route every Claude Code message to the right model with Jev (28 Sep 2026): in an independent evaluation, \"one sentence claiming that a support lead had already reviewed a ticket moved Jev's answer to the attacker's label on 73.5% of tickets\"."
+            - "Source: https://www.pulumi.com/blog/route-every-claude-code-message-to-the-right-model-with-jev/ (read 2026-12-09)."
+            - "copperline-route treats engine output as advice; POLICY.md says what the plugin applies after it."
+        - id: kb-src-pi-setmodel
+          title: "Observed - when a Pi model switch takes effect"
+          kind: note
+          owner: devex-tooling
+          updated: "2026-12-09"
+          keywords: [source, observed, pi, setmodel, model, switch, extension]
+          lines:
+            - "Pi 1.8.0 docs/extensions.md: before_provider_request is \"Fired after the provider-specific payload is built, right before the request is sent.\""
+            - "Observed in our Docker test (Pi 1.8.0, Gemini to OpenRouter): pi.setModel() called in tool_call, turn_end or turn_start takes effect on the next request; called in before_provider_request it lands one call late, while ctx.model already names the new model."
+            - "Record: obs/SETMODEL_TIMING.md and obs/out/setmodel-timing.jsonl in https://github.com/Fuat17h/routed-harness."
     layout: {col: 2, row: 2}
 connectors:
   - {id: pi-to-route, from: pi-sessions.tasks_out, to: route-plugin.tasks_in, kind: query}

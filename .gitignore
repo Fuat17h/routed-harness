@@ -8,5 +8,6 @@ __pycache__/
 jobs/
 obs/keys.env
 
+.claude
 
 interim/PLAYS.md
