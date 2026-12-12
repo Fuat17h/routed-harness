@@ -1,0 +1,17 @@
+{
+  "calls": 2,
+  "model_mix": {
+    "google/gemini-3.5-flash-lite": 2
+  },
+  "switches": 0,
+  "cost_usd": 0.00045,
+  "cache_hit_rate": 0,
+  "tokens": {
+    "uncached_input": 1282,
+    "cache_read": 0,
+    "cache_write": 0,
+    "output": 26
+  },
+  "estimated_cost_if_pinned_to_A_usd": 0.001412,
+  "estimate_note": "ESTIMATE: the same token counts priced at configuration A's model; a real A run would take a different path."
+}

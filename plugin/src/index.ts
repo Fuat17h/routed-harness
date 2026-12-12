@@ -181,7 +181,7 @@ export default function (pi: any) {
 		write({ ev: "receipt", ...r });
 	});
 
-	pi.registerCommand("route", {
+	try { pi.registerCommand("route", {
 		description: "Explain recent routing decisions. '/route off' pins configuration A's model; '/route on'; '/route receipt'.",
 		handler: async (args: string, ctx: any) => {
 			const a = String(args ?? "").trim();
@@ -200,11 +200,11 @@ export default function (pi: any) {
 				`switching about $${Number(d.estimate?.switch_usd ?? 0).toFixed(4)} (estimates); the call actually cost $${Number(d.actual_usd ?? 0).toFixed(4)}.`);
 			say(ctx, [`copperline-route ${policy.version}, engine ${engine.name}, routing ${routingOn ? "on" : "off"}.`, ...(last.length ? last : ["No decisions yet."])].join("\n"));
 		},
-	});
+	}); } catch (err) { write({ ev: "register_command_failed", error: String(err) }); }
 
 	// Level 2: a sub-task in a fresh context. The child sees only the written spec, so its cache starts cold
 	// and switching model there costs nothing extra. Untested end to end before the deadline (KNOWN_GAPS.md).
-	pi.registerTool({
+	try { pi.registerTool({
 		name: "route_subtask",
 		label: "Routed sub-task",
 		description: "Hand a self-contained sub-task to a fresh Pi context with a written spec (goal, files, findings, constraints). The router picks the model; the child sees only the spec.",
@@ -229,5 +229,5 @@ export default function (pi: any) {
 			const text = (res.stdout || res.stderr || "(no output)").slice(-8000);
 			return { content: [{ type: "text", text }], details: { model: d.model.id, rule: d.rule } };
 		},
-	});
+	}); } catch (err) { write({ ev: "register_tool_failed", error: String(err) }); }
 }
